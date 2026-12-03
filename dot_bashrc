@@ -16,7 +16,7 @@ HISTCONTROL=ignoreboth
 shopt -s histappend
 
 # for setting history length see HISTSIZE and HISTFILESIZE in bash(1)
-HISTSIZE=1000
+HISTSIZE=10000
 HISTFILESIZE=2000
 
 # check the window size after each command and, if necessary,
@@ -28,7 +28,7 @@ shopt -s checkwinsize
 shopt -s globstar
 
 # make less more friendly for non-text input files, see lesspipe(1)
-[ -x /usr/bin/lesspipe ] && eval "$(SHELL=/bin/sh lesspipe)"
+[ -x "/usr/bin/lesspipe" ] && eval "$(SHELL=/bin/sh lesspipe)"
 
 # set variable identifying the chroot you work in (used in the prompt below)
 if [ -z "${debian_chroot:-}" ] && [ -r /etc/debian_chroot ]; then
@@ -79,56 +79,71 @@ export GCC_COLORS='error=01;31:warning=01;35:note=01;36:caret=01;32:locus=01:quo
 #   sleep 10; alert
 alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo error)" "$(history|tail -n1|sed -e '\''s/^\s*[0-9]\+\s*//;s/[;&|]\s*alert$//'\'')"'
 
+# Source a file if it exists
+function source_if_exists() {
+    if [ -f "$1" ]; then
+        source "$1"
+    fi
+}
+
 # Alias definitions.
 # You may want to put all your additions into a separate file like
 # ~/.bash_aliases, instead of adding them here directly.
 # See /usr/share/doc/bash-doc/examples in the bash-doc package.
-if [ -f ~/.bash_aliases ]; then
-    . "$HOME"/.bash_aliases
-fi
+source_if_exists "$HOME/.bash_aliases"
 
 # enable programmable completion features (you don't need to enable
 # this, if it's already enabled in /etc/bash.bashrc and /etc/profile
 # sources /etc/bash.bashrc).
 if ! shopt -oq posix; then
-    if [ -f /usr/share/bash-completion/bash_completion ]; then
-        . /usr/share/bash-completion/bash_completion
-    elif [ -f /etc/bash_completion ]; then
-        . /etc/bash_completion
+    if [ -f "/usr/share/bash-completion/bash_completion" ]; then
+        source "/usr/share/bash-completion/bash_completion"
+    elif [ -f "/etc/bash_completion" ]; then
+        source "/etc/bash_completion"
     fi
 fi
 
 # Add work specific profile
-if [ -f ~/work/.profile ]; then
-    . "$HOME"/work/.profile
-fi
+source_if_exists "$HOME/work/.profile"
+
+# Add a directory to the PATh, if it's not already on it and exists
+function add_to_path() {
+    if [[ :"$PATH": != *:"$1":* ]] && [ -d "$1" ]; then
+        PATH="$1:$PATH"
+    fi
+}
 
 # Add scripts directory to PATH, if it exists
-if [ -d "$HOME"/scripts ]; then
-    PATH="$HOME/scripts:$PATH"
-fi
+add_to_path "$HOME/scripts"
+add_to_path "$HOME/.local/bin"
+add_to_path "$HOME/.cargo/bin"
+add_to_path "$HOME/.npm-global/bin"
 
-GIT_PROMPT_ONLY_IN_REPO=1
-GIT_PROMPT_THEME=Single_line_Dark
-
-PATH="$HOME/.npm-global/bin:$PATH"
-PATH="$HOME/.local/bin:$PATH"
-PATH="$HOME/.cargo/bin:$PATH"
-PATH="$HOME/go/bin:$PATH"
-
+# Set default editor
 export VISUAL=nvim
 export EDITOR="$VISUAL"
 
 export GPG_TTY=$(tty)
-export NVM_DIR="$HOME/.nvm"
 export RUSTC_WRAPPER="$HOME/.cargo/bin/sccache"
 
-source ~/.bash-git-prompt/gitprompt.sh
+# Execute commands bash initialization for various tools if they are installed
+function init_for_bash() {
+    if command -v "$1" &>/dev/null; then
+        eval "$("$1" "$2" bash)"
+    fi
+}
 
-eval "$(zoxide init bash)"
-eval "$(atuin init bash)"
+init_for_bash zoxide init
+init_for_bash atuin init
+init_for_bash mise activate
 
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"                   # This loads nvm
-[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion" # This loads nvm bash_completion
-[[ -f ~/.bash-preexec.sh ]] && source ~/.bash-preexec.sh
-eval "$(mise activate bash)"
+export NVM_DIR="$HOME/.nvm"
+
+GIT_PROMPT_ONLY_IN_REPO=1
+GIT_PROMPT_THEME=Single_line_Dark
+
+source_if_exists "$HOME/.bash-git-prompt/gitprompt.sh"
+source_if_exists "$NVM_DIR/nvm.sh"
+source_if_exists "$NVM_DIR/bash_completion"
+source_if_exists "$HOME/.bash-preexec.sh"
+source_if_exists "$HOME/.local/share/bob/env/env.sh"
